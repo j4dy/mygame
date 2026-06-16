@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duet Type - 2 Player Typing Game</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --card-bg: #1a1a1e;
+            --p1-color: #4ade80;
+            --p1-light: rgba(74, 222, 128, 0.1);
+            --p2-color: #60a5fa;
+            --p2-light: rgba(96, 165, 250, 0.1);
+            --text-main: #e2e8f0;
+            --text-muted: #64748b;
+            --error-color: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            text-align: center;
+            padding: 15px;
+            background: var(--card-bg);
+            border-bottom: 2px solid #27272a;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: linear-gradient(45deg, var(--p1-color), var(--p2-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .controls {
+            margin-top: 10px;
+        }
+
+        button {
+            background: #27272a;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #3f3f46;
+            transform: translateY(-1px);
+        }
+
+        .game-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 85px);
+        }
+
+        .player-lane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 40px;
+            position: relative;
+            transition: background 0.3s;
+        }
+
+        #p1-lane {
+            border-right: 1px solid #27272a;
+        }
+
+        .player-lane.active-lane {
+            background: var(--p1-light);
+        }
+        #p2-lane.active-lane {
+            background: var(--p2-light);
+        }
+
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .player-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        #p1-lane .player-title { color: var(--p1-color); }
+        #p2-lane .player-title { color: var(--p2-color); }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .word-display {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.6rem;
+            line-height: 2.2rem;
+            letter-spacing: 1px;
+            word-wrap: break-word;
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            flex: 1;
+            max-height: 50%;
+            overflow-y: auto;
+            border: 2px solid #27272a;
+            user-select: none;
+        }
+
+        .word-display span {
+            position: relative;
+            color: var(--text-muted);
+        }
+
+        .word-display span.correct {
+            color: var(--text-main);
+        }
+
+        #p1-lane .word-display span.correct { color: var(--p1-color); }
+        #p2-lane .word-display span.correct { color: var(--p2-color); }
+
+        .word-display span.incorrect {
+            color: var(--error-color);
+            background: rgba(239, 68, 68, 0.2);
+            border-radius: 2px;
+        }
+
+        .word-display span.current {
+            border-left: 2px solid #fff;
+            animation: blink 0.8s infinite;
+        }
+
+        @keyframes blink {
+            50% { border-color: transparent; }
+        }
+
+        .input-area {
+            margin-top: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .type-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2rem;
+            background: #27272a;
+            border: 2px solid #3f3f46;
+            color: white;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        #p1-lane .type-input:focus { border-color: var(--p1-color); }
+        #p2-lane .type-input:focus { border-color: var(--p2-color); }
+
+        .input-hint {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* Modal / Overlay screens */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 12, 0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .modal {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            border: 2px solid #27272a;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal h2 {
+            font-size: 2.2rem;
+            margin-bottom: 15px;
+        }
+
+        .modal p {
+            color: var(--text-muted);
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .winner-p1 { color: var(--p1-color); }
+        .winner-p2 { color: var(--p2-color); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Duet Type</h1>
+        <div class="controls">
+            <button id="restart-btn">Reset Match</button>
+        </div>
+    </header>
+
+    <div class="game-container">
+        <div class="player-lane" id="p1-lane">
+            <div class="player-header">
+                <span class="player-title">Player 1 (Left Side)</span>
+                <div class="stats">
+                    <div>WPM: <span id="p1-wpm">0</span></div>
+                    <div>Accuracy: <span id="p1-acc">100</span>%</div>
+                </div>
+            </div>
+            <div class="word-display" id="p1-display"></div>
+            <div class="input-area">
+                <input type="text" class="type-input" id="p1-input" placeholder="Click here to type..." autocomplete="off" autocapitalize="off" spellcheck="false">
+                <span class="input-hint">Focus here to type. Press Space after each word.</span>
+            </div>
+        </div>
+
+        <div class="player-lane" id="p2-lane">
+            <div class="player-header">
+                <span class="player-title">Player 2 (Right Side)</span>
+                <div class="stats">
+                    <div>WPM: <span id="p2-wpm">0</span></div>
+                    <div>Accuracy: <span id="p2-acc">100</span>%</div>
+                </div>
+            </div>
+            <div class="word-display" id="p2-display"></div>
+            <div class="input-area">
+                <input type="text" class="type-input" id="p2-input" placeholder="Click here to type..." autocomplete="off" autocapitalize="off" spellcheck="false">
+                <span class="input-hint">Focus here to type. Press Space after each word.</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div class="modal" id="start-modal">
+            <h2>Local Split-Screen Battle</h2>
+            <p>Race to finish the paragraph first! Player 1 clicks their box, Player 2 clicks theirs. Type your active word and press <strong>Space</strong> to advance.</p>
+            <button id="start-btn" style="font-size: 1.2rem; padding: 12px 30px;">Start Race</button>
+        </div>
+        
+        <div class="modal hidden" id="victory-modal">
+            <h2 id="winner-text">Player 1 Wins!</h2>
+            <p id="winner-stats">WPM: 60 | Accuracy: 95%</p>
+            <button id="play-again-btn">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const wordPool = [
+            "algorithm", "boundary", "javascript", "developer", "keyboard", "challenge", "performance", 
+            "competitive", "programming", "database", "interface", "workspace", "efficiency", "structure", 
+            "function", "variable", "network", "security", "application", "browser", "component", "dynamic", 
+            "element", "graphics", "hardware", "internet", "kernel", "compiler", "protocol", "responsive"
+        ];
+
+        // Generate a random string of text from our pool
+        function generateText(length = 35) {
+            let result = [];
+            for (let i = 0; i < length; i++) {
+                const randomIndex = Math.floor(Math.random() * wordPool.length);
+                result.push(wordPool[randomIndex]);
+            }
+            return result.join(" ");
+        }
+
+        // Game State Object
+        class PlayerState {
+            constructor(id, text) {
+                this.id = id;
+                this.text = text;
+                this.words = text.split(" ");
+                this.currentWordIndex = 0;
+                this.typedCharacters = 0;
+                this.errors = 0;
+                this.startTime = null;
+                this.isFinished = false;
+
+                this.inputEl = document.getElementById(`${id}-input`);
+                this.displayEl = document.getElementById(`${id}-display`);
+                this.wpmEl = document.getElementById(`${id}-wpm`);
+                this.accEl = document.getElementById(`${id}-acc`);
+                this.laneEl = document.getElementById(`${id}-lane`);
+            }
+
+            init() {
+                this.displayEl.innerHTML = '';
+                this.words.forEach((word, wordIdx) => {
+                    const wordSpan = document.createElement('span');
+                    wordSpan.id = `${this.id}-w-${wordIdx}`;
+                    
+                    // Break words down into characters
+                    for (let charIdx = 0; charIdx < word.length; charIdx++) {
+                        const charSpan = document.createElement('span');
+                        charSpan.innerText = word[charIdx];
+                        wordSpan.appendChild(charSpan);
+                    }
+                    
+                    // Append an explicit space character after the word (except the last one)
+                    if (wordIdx < this.words.length - 1) {
+                        const spaceSpan = document.createElement('span');
+                        spaceSpan.innerText = ' ';
+                        wordSpan.appendChild(spaceSpan);
+                    }
+                    
+                    this.displayEl.appendChild(wordSpan);
+                });
+
+                // Highlight the very first letter of the prompt
+                this.updateCharacterHighlighting("");
+                
+                // Add event listeners
+                this.inputEl.value = "";
+                this.inputEl.disabled = false;
+                this.inputEl.addEventListener('input', (e) => this.handleInput(e));
+                this.inputEl.addEventListener('focus', () => this.laneEl.classList.add('active-lane'));
+                this.inputEl.addEventListener('blur', () => this.laneEl.classList.remove('active-lane'));
+            }
+
+            handleInput(e) {
+                if (this.isFinished) return;
+                
+                if (!this.startTime) {
+                    this.startTime = new Date();
+                }
+
+                const inputValue = this.inputEl.value;
+                const currentWord = this.words[this.currentWordIndex];
+
+                // If user hits Space bar and has typed something
+                if (inputValue.endsWith(" ")) {
+                    const typedWord = inputValue.trim();
+                    
+                    if (typedWord === currentWord) {
+                        // Mark whole word as completely typed & clean
+                        this.markWordStatus(this.currentWordIndex, true);
+                        this.typedCharacters += currentWord.length + 1; // +1 for space
+                        this.currentWordIndex++;
+                        this.inputEl.value = "";
+
+                        if (this.currentWordIndex >= this.words.length) {
+                            this.finish();
+                            return;
+                        }
+                    } else {
+                        // User pushed space but word is wrong or incomplete
+                        this.errors++;
+                    }
+                } else {
+                    // Real-time intra-word visual matching
+                    this.updateCharacterHighlighting(inputValue);
+                }
+
+                this.calculateLiveStats();
+            }
+
+            updateCharacterHighlighting(inputValue) {
+                const wordSpan = document.getElementById(`${this.id}-w-${this.currentWordIndex}`);
+                if (!wordSpan) return;
+
+                const childSpans = wordSpan.querySelectorAll('span');
+                const targetWord = this.words[this.currentWordIndex];
+
+                // Check character by character match
+                for (let i = 0; i < childSpans.length; i++) {
+                    const letterSpan = childSpans[i];
+                    
+                    if (i < inputValue.length) {
+                        if (inputValue[i] === letterSpan.innerText) {
+                            letterSpan.className = "correct";
+                        } else {
+                            letterSpan.className = "incorrect";
+                            if (i === inputValue.length - 1) this.errors++; // unique error drop
+                        }
+                    } else if (i === inputValue.length) {
+                        letterSpan.className = "current"; // cursor marker
+                    } else {
+                        letterSpan.className = "";
+                    }
+                }
+            }
+
+            markWordStatus(wordIdx, isCorrect) {
+                const wordSpan = document.getElementById(`${this.id}-w-${wordIdx}`);
+                if (!wordSpan) return;
+                const childSpans = wordSpan.querySelectorAll('span');
+                childSpans.forEach(span => {
+                    span.className = isCorrect ? "correct" : "incorrect";
+                });
+            }
+
+            calculateLiveStats() {
+                if (!this.startTime) return;
+                
+                const timeElapsed = (new Date() - this.startTime) / 60000; // time in minutes
+                if (timeElapsed <= 0) return;
+
+                // Standard WPM calculation: (Typed characters / 5) / time elapsed
+                const currentWPM = Math.round((this.typedCharacters / 5) / timeElapsed);
+                this.wpmEl.innerText = currentWPM;
+
+                // Accuracy calculation
+                const totalAttempts = this.typedCharacters + this.errors;
+                const accuracy = totalAttempts > 0 ? Math.round((this.typedCharacters / totalAttempts) * 100) : 100;
+                this.accEl.innerText = Math.max(0, accuracy);
+            }
+
+            finish() {
+                this.isFinished = true;
+                this.calculateLiveStats();
+                this.inputEl.disabled = true;
+                this.laneEl.classList.remove('active-lane');
+                
+                // Fire game-over checker global function
+                checkGameStatus(this);
+            }
+        }
+
+        // Global Orchestration Mechanics
+        let p1, p2;
+        const overlay = document.getElementById('overlay');
+        const startModal = document.getElementById('start-modal');
+        const victoryModal = document.getElementById('victory-modal');
+        
+        function initNewGame() {
+            const gameText = generateText();
+            p1 = new PlayerState('p1', gameText);
+            p2 = new PlayerState('p2', gameText);
+            
+            p1.init();
+            p2.init();
+
+            overlay.classList.add('hidden');
+            startModal.classList.add('hidden');
+            victoryModal.classList.add('hidden');
+        }
+
+        function checkGameStatus(finishedPlayer) {
+            // Because it's a direct race, the first one to finish completely wins.
+            const winnerText = document.getElementById('winner-text');
+            const winnerStats = document.getElementById('winner-stats');
+            
+            winnerText.className = finishedPlayer.id === 'p1' ? 'winner-p1' : 'winner-p2';
+            winnerText.innerText = finishedPlayer.id === 'p1' ? "Player 1 Wins!" : "Player 2 Wins!";
+            
+            winnerStats.innerText = `Speed: ${finishedPlayer.wpmEl.innerText} WPM | Accuracy: ${finishedPlayer.accEl.innerText}%`;
+            
+            overlay.classList.remove('hidden');
+            victoryModal.classList.remove('hidden');
+        }
+
+        // Wire Up Interactive Elements
+        document.getElementById('start-btn').addEventListener('click', initNewGame);
+        document.getElementById('play-again-btn').addEventListener('click', initNewGame);
+        document.getElementById('restart-btn').addEventListener('click', initNewGame);
+    </script>
+</body>
+</html>
